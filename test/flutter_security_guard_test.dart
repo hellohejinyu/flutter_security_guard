@@ -11,6 +11,9 @@ class MockFlutterSecurityGuardPlatform
   Future<String?> getPlatformVersion() => Future.value('42');
 
   @override
+  Future<String?> getTeamId() => Future.value('ABCDE12345');
+
+  @override
   Future<bool> checkSignature(String expected) => Future.value(true);
 }
 
@@ -29,6 +32,15 @@ void main() {
     FlutterSecurityGuardPlatform.instance = fakePlatform;
 
     expect(await flutterSecurityGuardPlugin.getPlatformVersion(), '42');
+  });
+
+  test('getTeamId', () async {
+    FlutterSecurityGuard flutterSecurityGuardPlugin = FlutterSecurityGuard();
+    MockFlutterSecurityGuardPlatform fakePlatform =
+        MockFlutterSecurityGuardPlatform();
+    FlutterSecurityGuardPlatform.instance = fakePlatform;
+
+    expect(await flutterSecurityGuardPlugin.getTeamId(), 'ABCDE12345');
   });
 
   test('checkSignature', () async {

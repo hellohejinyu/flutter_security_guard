@@ -4,7 +4,7 @@ A Flutter plugin to detect app tampering by verifying app signatures.
 
 ## Features
 
-- **iOS**: Verifies Team ID in `embedded.mobileprovision` to detect re-signing
+- **iOS**: Verifies Team ID in the app's code signature to detect re-signing
 - **Android**: Verifies APK signing certificate SHA-256 fingerprint
 
 ## Usage
@@ -33,6 +33,12 @@ Future<void> checkAppIntegrity() async {
     // Take appropriate action (exit, disable features, etc.)
   }
 }
+
+// Debug: read the actual Team ID detected on iOS
+if (Platform.isIOS) {
+  final teamId = await guard.getTeamId();
+  print('Detected iOS Team ID: $teamId');
+}
 ```
 
 ## Getting Your Signatures
@@ -56,9 +62,10 @@ Look for the `SHA256:` line in the output.
 ## Platform Notes
 
 ### iOS
-- Returns `false` on iOS Simulator (no mobileprovision file)
-- App Store builds may have mobileprovision stripped
-- Re-signed apps will always have a new mobileprovision
+- Verifies the code signing Team ID via the Security framework
+- Returns `false` on iOS Simulator (not signed)
+- Works on App Store and TestFlight builds
+- Re-signed apps using a different Team ID will fail validation
 
 ### Android
 - Supports both single and multiple signing certificates

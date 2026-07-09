@@ -28,9 +28,17 @@ abstract class FlutterSecurityGuardPlatform extends PlatformInterface {
     throw UnimplementedError('platformVersion() has not been implemented.');
   }
 
+  /// Returns the iOS Team ID (App Identifier Prefix) used to sign the app.
+  ///
+  /// On Android this currently returns `null`.
+  Future<String?> getTeamId() {
+    throw UnimplementedError('getTeamId() has not been implemented.');
+  }
+
   /// Checks app signature integrity.
   ///
-  /// On iOS: Verifies the Team ID in the embedded mobileprovision file.
+  /// On iOS: Verifies the Team ID in the app's code signature using the
+  /// Security framework.
   /// On Android: Verifies the APK signing certificate SHA-256 fingerprint.
   ///
   /// [expected] - The expected Team ID (iOS) or SHA-256 fingerprint (Android).

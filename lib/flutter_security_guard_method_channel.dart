@@ -18,6 +18,12 @@ class MethodChannelFlutterSecurityGuard extends FlutterSecurityGuardPlatform {
   }
 
   @override
+  Future<String?> getTeamId() async {
+    final teamId = await methodChannel.invokeMethod<String>('getTeamId');
+    return teamId;
+  }
+
+  @override
   Future<bool> checkSignature(String expected) async {
     final result = await methodChannel.invokeMethod<bool>('checkSignature', {
       'expected': expected,

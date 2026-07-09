@@ -24,4 +24,8 @@ void main() {
   test('getPlatformVersion', () async {
     expect(await platform.getPlatformVersion(), '42');
   });
+
+  test('getTeamId', () async {
+    expect(await platform.getTeamId(), '42');
+  });
 }

@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import Security
 
 public class FlutterSecurityGuardPlugin: NSObject, FlutterPlugin {
     public static func register(with registrar: FlutterPluginRegistrar) {
@@ -12,47 +13,60 @@ public class FlutterSecurityGuardPlugin: NSObject, FlutterPlugin {
         switch call.method {
         case "getPlatformVersion":
             result("iOS " + UIDevice.current.systemVersion)
+        case "getTeamId":
+            result(currentTeamId())
         case "checkSignature":
             guard let args = call.arguments as? [String: Any],
                   let expectedTeamId = args["expected"] as? String else {
                 result(FlutterError(code: "INVALID_ARGS", message: "Missing expected Team ID", details: nil))
                 return
             }
-            let isValid = checkMobileProvision(expectedTeamId: expectedTeamId)
+            let isValid = checkCodeSignature(expectedTeamId: expectedTeamId)
             result(isValid)
         default:
             result(FlutterMethodNotImplemented)
         }
     }
 
-    /// Reads the embedded.mobileprovision file and checks if it contains the expected Team ID.
+    /// Verifies the app's Team ID by reading it from the default Keychain
+    /// access group and comparing it with the expected Team ID.
     ///
-    /// - Note: On iOS Simulator, mobileprovision file does not exist, returns `false`.
-    /// - Note: App Store builds may have this file stripped, but re-signed apps will have a new one.
-    private func checkMobileProvision(expectedTeamId: String) -> Bool {
-        // 1. Get path to embedded.mobileprovision
-        guard let path = Bundle.main.path(forResource: "embedded", ofType: "mobileprovision") else {
-            // Simulator typically doesn't have this file
-            // App Store builds may also have it stripped
-            // Re-signed apps will always have a new mobileprovision
-            print("[FlutterSecurityGuard] MobileProvision file not found.")
+    /// - Note: On iOS Simulator the access group may not reflect a real Team ID,
+    ///         so this may return `false`.
+    private func checkCodeSignature(expectedTeamId: String) -> Bool {
+        guard let teamId = currentTeamId() else {
+            NSLog("[FlutterSecurityGuard] Unable to retrieve Team ID from Keychain")
             return false
         }
 
-        do {
-            // 2. Read binary file as string (Latin1 encoding preserves key text info)
-            let content = try String(contentsOfFile: path, encoding: .isoLatin1)
+        NSLog("[FlutterSecurityGuard] Current Team ID: %@", teamId)
+        return teamId == expectedTeamId
+    }
 
-            // 3. Check if content contains expected Team ID
-            if content.contains(expectedTeamId) {
-                return true
-            } else {
-                print("[FlutterSecurityGuard] Team ID mismatch!")
-                return false
-            }
-        } catch {
-            print("[FlutterSecurityGuard] Error reading MobileProvision: \(error)")
-            return false
+    /// Retrieves the Team ID (the App Identifier Prefix) from the
+    /// default Keychain access group.
+    private func currentTeamId() -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrAccount as String: "bundleSeedID",
+            kSecAttrService as String: "",
+            kSecReturnAttributes as String: true
+        ]
+
+        var result: CFTypeRef?
+        var status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound {
+            status = SecItemAdd(query as CFDictionary, &result)
         }
+
+        guard status == errSecSuccess,
+              let attributes = result as? [String: Any],
+              let accessGroup = attributes[kSecAttrAccessGroup as String] as? String else {
+            return nil
+        }
+
+        // The access group has the form "<TeamID>.<bundleIdentifier>".
+        let components = accessGroup.components(separatedBy: ".")
+        return components.first
     }
 }
